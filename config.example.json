@@ -1,0 +1,35 @@
+{
+  "wifi": {
+    "ssid": "H35-XXXXXXXXXXXX",
+    "password": "CHANGE_ME",
+    "interface": ""
+  },
+  "camera": {
+    "ip": "192.168.1.254",
+    "rtsp_path": "xxx.mov",
+    "buffer_size": "65536",
+    "settings": {
+      "sync_time": true,
+      "audio_mic": 1,
+      "osd_date": 0,
+      "ev": 6,
+      "white_balance": 0,
+      "wdr": 1,
+      "battery_check_interval": 30
+    }
+  },
+  "output": {
+    "save_dir": "./records",
+    "vlc_cache": 300,
+    "v4l2_device": "/dev/video10",
+    "video_nr": 10,
+    "card_label": "Novatek Glasses"
+  },
+  "defaults": {
+    "wifi_connect": true,
+    "save": true,
+    "ffplay": true,
+    "vlc": false,
+    "webcam": false
+  }
+}

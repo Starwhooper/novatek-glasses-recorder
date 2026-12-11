@@ -1,0 +1,34 @@
+# Novatek Camera Glasses Recorder & Streamer (Linux)
+
+A modular Bash utility to connect to Novatek-based Wi-Fi camera glasses (e.g., Firmware `PFXC_V4.19` / LIVE555 RTSP server), configure camera parameters over HTTP, record streams, preview live video, and expose the feed as a virtual webcam.
+
+## Features
+- **Interactive TUI (`whiptail` / `dialog`):** Select Wi-Fi adapter (with bus type, hardware name, current SSID & IP), recording, preview player (`ffplay` or `VLC`), and virtual webcam.
+- **Auto-Wait & Auto-Reconnect:** Waits for the camera Wi-Fi to appear, configures dedicated host routing (for multi-Wi-Fi setups), and automatically reconnects if the glasses power off or disconnect.
+- **Camera Control via HTTP:** Synchronizes system date/time and sets microphone, OSD date stamp, EV, and WDR on connection.
+- **Battery Monitor:** Periodically checks battery status (`cmd=3019`) with desktop notifications and audible alerts when low.
+- **Multi-Output Pipeline:** Simultaneously saves `.mkv` recordings, plays low-latency live video, and feeds `/dev/videoX` via `v4l2loopback`.
+
+## Requirements
+- **Core:** `bash`, `ffmpeg` (includes `ffplay`), `curl`, `iproute2`
+- **Networking (optional, for auto-Wi-Fi):** `nmcli` (NetworkManager), `sudo`
+- **TUI Menu (optional):** `whiptail` or `dialog`
+- **JSON Parsing:** `jq` or `python3`
+- **Virtual Webcam (optional):** `v4l2loopback` kernel module
+- **Alerts (optional):** `libnotify` (`notify-send`), `pulseaudio-utils` (`paplay`) or `pipewire` (`pw-play`)
+
+## Quick Start
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/starwhooper/novatek-glasses-recorder.git
+   cd <REPO-NAME>
+   ```
+2. Create your configuration file:
+   ```bash
+   cp config.example.json config.json
+   nano config.json
+   ```
+3. Run the script:
+   ```bash
+   ./glasses.sh
+   ```
