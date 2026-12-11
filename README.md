@@ -21,7 +21,7 @@ A modular Bash utility to connect to Novatek-based Wi-Fi camera glasses (e.g., F
 1. Clone the repository:
    ```bash
    git clone https://github.com/starwhooper/novatek-glasses-recorder.git
-   cd <REPO-NAME>
+   cd novatek-glasses-recorder
    ```
 2. Create your configuration file:
    ```bash
