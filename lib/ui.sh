@@ -105,10 +105,14 @@ select_wifi_interface() {
   local radio_items=()
   local header_details=""
   local dev state conn hw_model bus_type active_ssid ip_addr net_line short_desc default_flag="ON"
+  local configured_iface_available=0 default_idx=1
 
   while IFS=: read -r dev state conn; do
     [ -z "$dev" ] && continue
     ifaces+=("$dev")
+    if [ -n "$CONFIG_WIFI_IFACE" ] && [ "$dev" = "$CONFIG_WIFI_IFACE" ]; then
+      default_idx=${#ifaces[@]}
+    fi
 
     # Detect bus type (USB vs PCI)
     bus_type="WLAN"
@@ -161,9 +165,18 @@ select_wifi_interface() {
     header_details+="  Hardware : ${hw_model}\n"
     header_details+="  Netzwerk : ${net_line}\n"
 
-    # Preselect interface from config.json if specified, otherwise the first one
+    # Preselect interface from config.json if it is available
     if [ -n "$CONFIG_WIFI_IFACE" ]; then
-      [ "$dev" = "$CONFIG_WIFI_IFACE" ] && default_flag="ON" || default_flag="OFF"
+      if [ "$dev" = "$CONFIG_WIFI_IFACE" ]; then
+        default_flag="ON"
+        configured_iface_available=1
+      else
+        default_flag="OFF"
+      fi
+    elif [ ${#ifaces[@]} -eq 1 ]; then
+      default_flag="ON"
+    else
+      default_flag="OFF"
     fi
 
     radio_items+=("$dev" "$short_desc" "$default_flag")
@@ -175,8 +188,18 @@ select_wifi_interface() {
     exit 1
   elif [ ${#ifaces[@]} -eq 1 ]; then
     SELECTED_WIFI_IFACE="${ifaces[0]}"
+    if save_wifi_interface "$SELECTED_WIFI_IFACE"; then
+      echo "Saved Wi-Fi interface: ${SELECTED_WIFI_IFACE}"
+    else
+      echo "Warning: Could not save Wi-Fi interface '${SELECTED_WIFI_IFACE}' to '${CONFIG_FILE}'." >&2
+    fi
     echo "Using single available Wi-Fi interface: ${SELECTED_WIFI_IFACE}"
     return 0
+  fi
+
+  # If the configured interface is currently unavailable, preselect the first available one.
+  if [ -n "$CONFIG_WIFI_IFACE" ] && [ "$configured_iface_available" -eq 0 ]; then
+    radio_items[2]="ON"
   fi
 
   # Dynamically calculate dialog height (4 lines per NIC in header + 1 list line per NIC + borders)
@@ -206,8 +229,20 @@ select_wifi_interface() {
     for i in "${!ifaces[@]}"; do
       echo "  $((i+1))) ${ifaces[$i]}"
     done
-    echo -n "Select interface: "; read -r idx
-    idx=${idx:-1}
+    echo -n "Select interface [${default_idx}]: "; read -r idx
+    idx=${idx:-$default_idx}
+    if [[ ! "$idx" =~ ^[1-9][0-9]*$ ]] || [ "$idx" -gt ${#ifaces[@]} ]; then
+      echo "Invalid interface selection. Using ${ifaces[$((default_idx-1))]}."
+      idx=$default_idx
+    fi
     SELECTED_WIFI_IFACE="${ifaces[$((idx-1))]}"
+  fi
+
+  if [ -n "$SELECTED_WIFI_IFACE" ]; then
+    if save_wifi_interface "$SELECTED_WIFI_IFACE"; then
+      echo "Saved Wi-Fi interface: ${SELECTED_WIFI_IFACE}"
+    else
+      echo "Warning: Could not save Wi-Fi interface '${SELECTED_WIFI_IFACE}' to '${CONFIG_FILE}'." >&2
+    fi
   fi
 }
