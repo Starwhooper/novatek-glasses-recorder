@@ -11,8 +11,8 @@ PLAYER_PID=""
 PORT3333_PID=""
 KEEPALIVE_PID=""
 
-if [ ! -f "$cfg" ]; then
-  echo "Error: Configuration file '$cfg' not found." >&2
+if [ ! -f "$CONFIG_FILE" ]; then
+  echo "Error: Configuration file '$CONFIG_FILE' not found." >&2
   echo "Please copy 'config.example.json' to 'config.json' and adjust your Wi-Fi credentials." >&2
   exit 1
 fi
@@ -72,4 +72,3 @@ while [ "$STOP_REQUESTED" -eq 0 ]; do
     break
   fi
 done
-
