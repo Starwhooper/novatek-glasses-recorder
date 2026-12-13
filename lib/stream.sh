@@ -44,7 +44,7 @@ run_stream_loop() {
   while [ "$STOP_REQUESTED" -eq 0 ] && [ "$CAMERA_LOST" -eq 0 ]; do
     local ffmpeg_out=()
     local status_msg="Active:"
-    local filename pipeline_pid watchdog_pid exit_code start_ts runtime
+    local filename ffmpeg_read_fd ffmpeg_write_fd ffmpeg_source_fd watchdog_pid exit_code start_ts runtime
     local flag_file="/tmp/novatek_cam_lost_$$"
     rm -f "$flag_file"
 
@@ -104,16 +104,29 @@ run_stream_loop() {
 
     else
       if [ "$DO_VIEW" -eq 1 ]; then
-        ffmpeg -loglevel error -rtsp_transport udp -fflags nobuffer -flags low_delay \
-          -i "rtsp://${IP}/${RTSP_PATH}" \
-          "${ffmpeg_out[@]}" \
-          -map 0:v:0 -c:v copy -f matroska - | ffplay -loglevel error -fflags nobuffer -flags low_delay - &
+        # Track FFmpeg independently so closing ffplay also stops the producer.
+        coproc STREAM_FFMPEG {
+          ffmpeg -loglevel error -rtsp_transport udp -fflags nobuffer -flags low_delay \
+            -i "rtsp://${IP}/${RTSP_PATH}" \
+            "${ffmpeg_out[@]}" \
+            -map 0:v:0 -c:v copy -f matroska -
+        }
+        FFMPEG_PID=$STREAM_FFMPEG_PID
+        ffmpeg_source_fd=${STREAM_FFMPEG[0]}
+        exec {ffmpeg_read_fd}<&"$ffmpeg_source_fd"
+        exec {ffmpeg_source_fd}<&-
+        ffmpeg_write_fd=${STREAM_FFMPEG[1]}
+
+        ffplay -loglevel error -fflags nobuffer -flags low_delay - <&"$ffmpeg_read_fd" &
+        PLAYER_PID=$!
+        exec {ffmpeg_write_fd}>&-
+        exec {ffmpeg_read_fd}<&-
       else
         ffmpeg -loglevel error -rtsp_transport udp -fflags nobuffer -flags low_delay \
           -i "rtsp://${IP}/${RTSP_PATH}" \
           "${ffmpeg_out[@]}" &
+        FFMPEG_PID=$!
       fi
-      pipeline_pid=$!
 
       (
         local misses=0
@@ -125,7 +138,8 @@ run_stream_loop() {
             misses=$((misses + 1))
             if [ "$misses" -ge 2 ]; then
               touch "$flag_file"
-              pkill -INT -P "$pipeline_pid" 2>/dev/null
+              [ -n "$FFMPEG_PID" ] && kill -INT "$FFMPEG_PID" 2>/dev/null
+              [ -n "$PLAYER_PID" ] && kill -TERM "$PLAYER_PID" 2>/dev/null
               break
             fi
           fi
@@ -133,12 +147,16 @@ run_stream_loop() {
       ) &
       watchdog_pid=$!
 
-      wait "$pipeline_pid" 2>/dev/null
+      if [ "$DO_VIEW" -eq 1 ]; then
+        wait "$PLAYER_PID" 2>/dev/null
+      else
+        wait "$FFMPEG_PID" 2>/dev/null
+      fi
       exit_code=$?
 
       kill "$watchdog_pid" 2>/dev/null
       wait "$watchdog_pid" 2>/dev/null
-      pkill -INT -P "$pipeline_pid" 2>/dev/null
+      stop_stream
     fi
 
     runtime=$((SECONDS - start_ts))
