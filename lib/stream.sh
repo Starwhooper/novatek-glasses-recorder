@@ -55,7 +55,8 @@ run_stream_loop() {
     fi
 
     if [ "$DO_WEBCAM" -eq 1 ]; then
-      ffmpeg_out+=(-map 0:v:0 -vf format=yuv420p -f v4l2 "$V4L2_DEV")
+      #ffmpeg_out+=(-map 0:v:0 -vf format=yuv420p -f v4l2 "$V4L2_DEV")
+      ffmpeg_out+=(-map 0:v:0 -vf format=yuv420p -pix_fmt yuv420p -f v4l2 "$V4L2_DEV")
       status_msg+=" Webcam (${V4L2_DEV}) |"
     fi
 
@@ -102,31 +103,26 @@ run_stream_loop() {
       wait "$watchdog_pid" 2>/dev/null
       stop_stream
 
-    else
+        else
       if [ "$DO_VIEW" -eq 1 ]; then
-        # Track FFmpeg independently so closing ffplay also stops the producer.
-        coproc STREAM_FFMPEG {
-          ffmpeg -loglevel error -rtsp_transport udp -fflags nobuffer -flags low_delay \
-            -i "rtsp://${IP}/${RTSP_PATH}" \
-            "${ffmpeg_out[@]}" \
-            -map 0:v:0 -c:v copy -f matroska -
-        }
-        FFMPEG_PID=$STREAM_FFMPEG_PID
-        ffmpeg_source_fd=${STREAM_FFMPEG[0]}
-        exec {ffmpeg_read_fd}<&"$ffmpeg_source_fd"
-        exec {ffmpeg_source_fd}<&-
-        ffmpeg_write_fd=${STREAM_FFMPEG[1]}
+        # Nutze MPEG-TS (streamfähig ohne Seeking) und eine direkte Pipe zu ffplay
+        ffmpeg -loglevel error -rtsp_transport udp -fflags nobuffer -flags low_delay \
+          -i "rtsp://${IP}/${RTSP_PATH}" \
+          "${ffmpeg_out[@]}" \
+          -map 0:v:0 -c:v copy -f mpegts - 2>/dev/null | \
+        ffplay -loglevel error -fflags nobuffer -flags low_delay -framedrop -f mpegts - &
 
-        ffplay -loglevel error -fflags nobuffer -flags low_delay - <&"$ffmpeg_read_fd" &
         PLAYER_PID=$!
-        exec {ffmpeg_write_fd}>&-
-        exec {ffmpeg_read_fd}<&-
+        # Die echte FFmpeg-PID über pgrep ermitteln, da Pipes in Subshells laufen
+        sleep 0.1
+        FFMPEG_PID=$(pgrep -n -f "ffmpeg.*rtsp://${IP}/${RTSP_PATH}")
       else
         ffmpeg -loglevel error -rtsp_transport udp -fflags nobuffer -flags low_delay \
           -i "rtsp://${IP}/${RTSP_PATH}" \
           "${ffmpeg_out[@]}" &
         FFMPEG_PID=$!
       fi
+
 
       (
         local misses=0
