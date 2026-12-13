@@ -39,6 +39,6 @@ A modular Bash utility to connect to Novatek-based Wi-Fi camera glasses (e.g., F
    ```
 6. Update
    ```bash
-   git reset --hard #online necessary if you changed the local code meanwhile
-   git pull origin main
+   git -C /opt/novatek-glasses-recorder reset --hard origin/main #only necessary if you changed the local code meanwhile
+   git -C /opt/novatek-glasses-recorder pull origin main
    ```
