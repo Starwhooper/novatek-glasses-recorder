@@ -28,6 +28,7 @@ A modular Bash utility to connect to Novatek-based Wi-Fi camera glasses (e.g., F
    cp config.example.json config.json
    nano config.json
    ```
+   Change in config.json the wifi.ssid and wifi.password to match the credentials of the camera's access point.
 3. Run the script:
    ```bash
    ./glasses.sh
