@@ -75,6 +75,52 @@ print(f"STATE_WEBCAM={\"ON\" if df.get(\"webcam\", False) else \"OFF\"}")
   fi
 }
 
+save_wifi_interface() {
+  local iface="${1:-}"
+  local cfg="${CONFIG_FILE:-}"
+  local tmp
+
+  [ -z "$iface" ] || [ -z "$cfg" ] && return 0
+  [ -f "$cfg" ] || return 1
+
+  tmp=$(mktemp "${cfg}.tmp.XXXXXX") || return 1
+  if command -v jq >/dev/null 2>&1; then
+    if ! jq --arg iface "$iface" '.wifi.interface = $iface' "$cfg" > "$tmp"; then
+      rm -f "$tmp"
+      return 1
+    fi
+  elif command -v python3 >/dev/null 2>&1; then
+    if ! python3 - "$cfg" "$tmp" "$iface" <<'PY'
+import json
+import sys
+
+cfg, tmp, iface = sys.argv[1:]
+with open(cfg, "r", encoding="utf-8") as source:
+    data = json.load(source)
+data.setdefault("wifi", {})["interface"] = iface
+with open(tmp, "w", encoding="utf-8") as target:
+    json.dump(data, target, ensure_ascii=False, indent=2)
+    target.write("\n")
+PY
+    then
+      rm -f "$tmp"
+      return 1
+    fi
+  else
+    rm -f "$tmp"
+    echo "Error: Neither 'jq' nor 'python3' is installed to save the Wi-Fi interface." >&2
+    return 1
+  fi
+
+  chmod --reference="$cfg" "$tmp" 2>/dev/null || true
+  if mv -f "$tmp" "$cfg"; then
+    CONFIG_WIFI_IFACE="$iface"
+    return 0
+  fi
+  rm -f "$tmp"
+  return 1
+}
+
 
 # Read a single key from JSON using jq or python3 fallback
 get_json_val() {
