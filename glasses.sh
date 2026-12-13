@@ -10,6 +10,7 @@ FFMPEG_PID=""
 PLAYER_PID=""
 PORT3333_PID=""
 KEEPALIVE_PID=""
+CAMERA_LOST_FLAG="/tmp/novatek_cam_lost_$$"
 
 if [ ! -f "$CONFIG_FILE" ]; then
   echo "Error: Configuration file '$CONFIG_FILE' not found." >&2
@@ -35,6 +36,7 @@ cleanup() {
 
   stop_stream
   stop_camera_keepalive
+  rm -f "$CAMERA_LOST_FLAG"
 
   echo "Cleanly exited."
   exit 0
@@ -48,6 +50,7 @@ setup_virtual_webcam
 
 while [ "$STOP_REQUESTED" -eq 0 ]; do
   CAMERA_LOST=0
+  rm -f "$CAMERA_LOST_FLAG"
   connect_camera_wifi
   [ "$STOP_REQUESTED" -eq 1 ] && break
 

@@ -91,6 +91,12 @@ wait_for_camera() {
   done
 }
 
+# Check both network reachability and the camera's HTTP control service.
+camera_is_online() {
+  ping -c 1 -W 1 "$IP" >/dev/null 2>&1 &&
+    curl -s --max-time 1 "http://${IP}/?custom=1&cmd=3016" >/dev/null
+}
+
 # Send a single Novatek HTTP command and check XML status
 send_novatek_cmd() {
   local cmd="$1"
@@ -208,10 +214,19 @@ start_camera_keepalive() {
 
   # Heartbeat loop (every 2s) + periodic battery check
   (
-    local elapsed=0
+    local elapsed=0 misses=0
     local interval="${CAM_BAT_INTERVAL:-30}"
     while true; do
-      curl -s --max-time 1 "http://${IP}/?custom=1&cmd=3016" >/dev/null
+      if curl -s --max-time 1 "http://${IP}/?custom=1&cmd=3016" >/dev/null; then
+        misses=0
+      else
+        misses=$((misses + 1))
+        if [ "$misses" -ge 2 ]; then
+          echo "[!] Camera HTTP keepalive failed twice; marking camera offline."
+          touch "$CAMERA_LOST_FLAG"
+          break
+        fi
+      fi
       sleep 2
       elapsed=$((elapsed + 2))
       if [ "$interval" -gt 0 ] && [ "$elapsed" -ge "$interval" ]; then

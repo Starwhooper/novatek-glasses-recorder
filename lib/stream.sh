@@ -45,8 +45,7 @@ run_stream_loop() {
     local ffmpeg_out=()
     local status_msg="Active:"
     local filename ffmpeg_read_fd ffmpeg_write_fd ffmpeg_source_fd watchdog_pid exit_code start_ts runtime
-    local flag_file="/tmp/novatek_cam_lost_$$"
-    rm -f "$flag_file"
+    local flag_file="$CAMERA_LOST_FLAG" camera_online=0 attempt
 
     if [ "$DO_SAVE" -eq 1 ]; then
       filename="${SAVE_DIR}/cam_$(date +%Y%m%d_%H%M%S).mkv"
@@ -92,6 +91,12 @@ run_stream_loop() {
       local misses=0
       while true; do
         sleep 1
+        if [ -f "$CAMERA_LOST_FLAG" ]; then
+          touch "$flag_file"
+          [ -n "$FFMPEG_PID" ] && kill -INT "$FFMPEG_PID" 2>/dev/null
+          [ -n "$PLAYER_PID" ] && kill -TERM "$PLAYER_PID" 2>/dev/null
+          break
+        fi
         if ping -c 1 -W 1 "$IP" >/dev/null 2>&1; then
           misses=0
         else
@@ -126,7 +131,15 @@ run_stream_loop() {
     fi
 
     # 2. Camera went offline (detected by watchdog OR immediate ping check)
-    if [ -f "$flag_file" ] || ! ping -c 1 -W 1 "$IP" >/dev/null 2>&1; then
+    for attempt in 1 2; do
+      if camera_is_online; then
+        camera_online=1
+        break
+      fi
+      sleep 0.5
+    done
+
+    if [ -f "$flag_file" ] || [ "$camera_online" -eq 0 ]; then
       rm -f "$flag_file"
       echo -e "\n[!] Camera connection lost (powered off or disconnected). Reconnecting..."
       CAMERA_LOST=1
