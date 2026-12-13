@@ -1,17 +1,16 @@
 #!/bin/bash
 
-# Display interactive checklist and set DO_WIFI, DO_SAVE, DO_VIEW, DO_WEBCAM, PLAYER
+# Display interactive checklist and set DO_WIFI, DO_SAVE, DO_VIEW, DO_WEBCAM
 show_selection_dialog() {
   local choices exit_status a0 a1 a2 a3
 
   while true; do
     if command -v whiptail >/dev/null 2>&1; then
       choices=$(whiptail --title "Novatek Camera Glasses" \
-        --checklist "Select functions (Space = Toggle, Enter = Start):\n• Wi-Fi '${SSID}': requires sudo (unchecked = keep current)\n• Video player: select at most one (ffplay OR VLC)" 18 76 5 \
+        --checklist "Select functions (Space = Toggle, Enter = Start):\n• Wi-Fi '${SSID}': requires sudo (unchecked = keep current)" 18 76 4 \
         "WIFI_CONNECT" "Connect to camera Wi-Fi (sudo)" "$STATE_WIFI" \
         "SAVE"         "Save stream to ${SAVE_DIR} (.mkv)" "$STATE_SAVE" \
         "VIEW_FFPLAY"  "Live preview via ffplay (low latency)" "$STATE_FFPLAY" \
-        "VIEW_VLC"     "Live preview via VLC (controls & fullscreen)" "$STATE_VLC" \
         "WEBCAM"       "Virtual webcam (${V4L2_DEV})" "$STATE_WEBCAM" \
         3>&1 1>&2 2>&3)
       exit_status=$?
@@ -19,11 +18,10 @@ show_selection_dialog() {
 
     elif command -v dialog >/dev/null 2>&1; then
       choices=$(dialog --stdout --title "Novatek Camera Glasses" \
-        --checklist "Select functions (Space = Toggle, Enter = Start):\n• Wi-Fi '${SSID}': requires sudo (unchecked = keep current)\n• Video player: select at most one (ffplay OR VLC)" 18 76 5 \
+        --checklist "Select functions (Space = Toggle, Enter = Start):\n• Wi-Fi '${SSID}': requires sudo (unchecked = keep current)" 18 76 4 \
         "WIFI_CONNECT" "Connect to camera Wi-Fi (sudo)" "${STATE_WIFI,,}" \
         "SAVE"         "Save stream to ${SAVE_DIR} (.mkv)" "${STATE_SAVE,,}" \
         "VIEW_FFPLAY"  "Live preview via ffplay (low latency)" "${STATE_FFPLAY,,}" \
-        "VIEW_VLC"     "Live preview via VLC (controls & fullscreen)" "${STATE_VLC,,}" \
         "WEBCAM"       "Virtual webcam (${V4L2_DEV})" "${STATE_WEBCAM,,}")
       exit_status=$?
       clear
@@ -33,16 +31,12 @@ show_selection_dialog() {
       # Fallback CLI prompt
       echo "1) Switch to camera Wi-Fi '${SSID}' (needs sudo; n = keep current)? [y/N]"; read -r a0
       echo "2) Save stream? [Y/n]"; read -r a1
-      echo "3) Display live video? (1=ffplay, 2=vlc, n=no) [1]:"; read -r a2
+      echo "3) Display live video via ffplay? [Y/n]"; read -r a2
       echo "4) Start virtual webcam? [Y/n]"; read -r a3
       choices=""
       [[ "$a0" =~ ^[yYjJ]$ ]] && choices="$choices WIFI_CONNECT"
       [[ ! "$a1" =~ ^[nN]$ ]]   && choices="$choices SAVE"
-      if [ "$a2" = "2" ]; then
-        choices="$choices VIEW_VLC"
-      elif [[ ! "$a2" =~ ^[nN]$ ]]; then
-        choices="$choices VIEW_FFPLAY"
-      fi
+      [[ ! "$a2" =~ ^[nN]$ ]] && choices="$choices VIEW_FFPLAY"
       [[ ! "$a3" =~ ^[nN]$ ]] && choices="$choices WEBCAM"
     fi
 
@@ -50,37 +44,17 @@ show_selection_dialog() {
     [[ "$choices" == *"WIFI_CONNECT"* ]] && STATE_WIFI="ON"   || STATE_WIFI="OFF"
     [[ "$choices" == *"SAVE"* ]]         && STATE_SAVE="ON"   || STATE_SAVE="OFF"
     [[ "$choices" == *"VIEW_FFPLAY"* ]]  && STATE_FFPLAY="ON" || STATE_FFPLAY="OFF"
-    [[ "$choices" == *"VIEW_VLC"* ]]     && STATE_VLC="ON"    || STATE_VLC="OFF"
     [[ "$choices" == *"WEBCAM"* ]]       && STATE_WEBCAM="ON" || STATE_WEBCAM="OFF"
-
-    # Prevent selecting both video players simultaneously
-    if [ "$STATE_FFPLAY" = "ON" ] && [ "$STATE_VLC" = "ON" ]; then
-      if command -v whiptail >/dev/null 2>&1; then
-        whiptail --title "Invalid Selection" --msgbox "Please select only one player: either ffplay OR VLC (not both at the same time)." 9 68
-      elif command -v dialog >/dev/null 2>&1; then
-        dialog --title "Invalid Selection" --msgbox "Please select only one player: either ffplay OR VLC (not both at the same time)." 9 68
-        clear
-      else
-        echo "Error: Please select either ffplay OR VLC."
-      fi
-      continue
-    fi
 
     break
   done
 
-  DO_WIFI=0; DO_SAVE=0; DO_VIEW=0; DO_WEBCAM=0; PLAYER=""
+  DO_WIFI=0; DO_SAVE=0; DO_VIEW=0; DO_WEBCAM=0
   [ "$STATE_WIFI" = "ON" ]   && DO_WIFI=1
   [ "$STATE_SAVE" = "ON" ]   && DO_SAVE=1
   [ "$STATE_WEBCAM" = "ON" ] && DO_WEBCAM=1
 
-  if [ "$STATE_VLC" = "ON" ]; then
-    DO_VIEW=1
-    PLAYER="vlc"
-  elif [ "$STATE_FFPLAY" = "ON" ]; then
-    DO_VIEW=1
-    PLAYER="ffplay"
-  fi
+  [ "$STATE_FFPLAY" = "ON" ] && DO_VIEW=1
 
   if [ "$DO_SAVE" -eq 0 ] && [ "$DO_VIEW" -eq 0 ] && [ "$DO_WEBCAM" -eq 0 ]; then
     echo "No stream output option selected. Exiting."

@@ -22,7 +22,7 @@ setup_virtual_webcam() {
   fi
 }
 
-# Stop running ffmpeg and player processes gracefully
+# Stop running ffmpeg and ffplay processes gracefully
 stop_stream() {
   if [ -n "$FFMPEG_PID" ] && kill -0 "$FFMPEG_PID" 2>/dev/null; then
     kill -INT "$FFMPEG_PID" 2>/dev/null
@@ -37,7 +37,7 @@ stop_stream() {
   PLAYER_PID=""
 }
 
-# Distribute RTSP stream to file, virtual webcam, and/or local player
+# Distribute RTSP stream to file, virtual webcam, and/or ffplay
 run_stream_loop() {
   [ "$DO_SAVE" -eq 1 ] && mkdir -p "$SAVE_DIR"
 
@@ -61,99 +61,61 @@ run_stream_loop() {
     fi
 
     if [ "$DO_VIEW" -eq 1 ]; then
-      status_msg+=" Preview (${PLAYER}) |"
+      status_msg+=" Preview (ffplay) |"
     fi
 
     echo "${status_msg%|}"
     start_ts=$SECONDS
 
-    if [ "$DO_VIEW" -eq 1 ] && [ "$PLAYER" = "vlc" ]; then
+    if [ "$DO_VIEW" -eq 1 ]; then
+      # Use MPEG-TS (streamable without seeking) and pipe directly to ffplay.
       ffmpeg -loglevel error -rtsp_transport udp -fflags nobuffer -flags low_delay \
         -i "rtsp://${IP}/${RTSP_PATH}" \
         "${ffmpeg_out[@]}" \
-        -map 0:v:0 -c:v copy -f mpegts "udp://127.0.0.1:12345?pkt_size=1316" &
-      FFMPEG_PID=$!
+        -map 0:v:0 -c:v copy -f mpegts - 2>/dev/null | \
+      ffplay -loglevel error -fflags nobuffer -flags low_delay -framedrop -f mpegts - &
 
-      vlc --avcodec-hw=none --network-caching="$VLC_CACHE" --play-and-exit "udp://@127.0.0.1:12345" >/dev/null 2>&1 &
       PLAYER_PID=$!
-
-      (
-        local misses=0
-        while true; do
-          sleep 1
-          if ping -c 1 -W 1 "$IP" >/dev/null 2>&1; then
-            misses=0
-          else
-            misses=$((misses + 1))
-            if [ "$misses" -ge 2 ]; then
-              touch "$flag_file"
-              kill -INT "$FFMPEG_PID" 2>/dev/null
-              kill -TERM "$PLAYER_PID" 2>/dev/null
-              break
-            fi
-          fi
-        done
-      ) &
-      watchdog_pid=$!
-
-      wait "$PLAYER_PID" 2>/dev/null
-      exit_code=$?
-
-      kill "$watchdog_pid" 2>/dev/null
-      wait "$watchdog_pid" 2>/dev/null
-      stop_stream
-
-        else
-      if [ "$DO_VIEW" -eq 1 ]; then
-        # Nutze MPEG-TS (streamfähig ohne Seeking) und eine direkte Pipe zu ffplay
-        ffmpeg -loglevel error -rtsp_transport udp -fflags nobuffer -flags low_delay \
-          -i "rtsp://${IP}/${RTSP_PATH}" \
-          "${ffmpeg_out[@]}" \
-          -map 0:v:0 -c:v copy -f mpegts - 2>/dev/null | \
-        ffplay -loglevel error -fflags nobuffer -flags low_delay -framedrop -f mpegts - &
-
-        PLAYER_PID=$!
-        # Die echte FFmpeg-PID über pgrep ermitteln, da Pipes in Subshells laufen
-        sleep 0.1
-        FFMPEG_PID=$(pgrep -n -f "ffmpeg.*rtsp://${IP}/${RTSP_PATH}")
-      else
-        ffmpeg -loglevel error -rtsp_transport udp -fflags nobuffer -flags low_delay \
-          -i "rtsp://${IP}/${RTSP_PATH}" \
-          "${ffmpeg_out[@]}" &
-        FFMPEG_PID=$!
-      fi
-
-
-      (
-        local misses=0
-        while true; do
-          sleep 1
-          if ping -c 1 -W 1 "$IP" >/dev/null 2>&1; then
-            misses=0
-          else
-            misses=$((misses + 1))
-            if [ "$misses" -ge 2 ]; then
-              touch "$flag_file"
-              [ -n "$FFMPEG_PID" ] && kill -INT "$FFMPEG_PID" 2>/dev/null
-              [ -n "$PLAYER_PID" ] && kill -TERM "$PLAYER_PID" 2>/dev/null
-              break
-            fi
-          fi
-        done
-      ) &
-      watchdog_pid=$!
-
-      if [ "$DO_VIEW" -eq 1 ]; then
-        wait "$PLAYER_PID" 2>/dev/null
-      else
-        wait "$FFMPEG_PID" 2>/dev/null
-      fi
-      exit_code=$?
-
-      kill "$watchdog_pid" 2>/dev/null
-      wait "$watchdog_pid" 2>/dev/null
-      stop_stream
+      # Find FFmpeg's PID because the pipeline runs in a subshell.
+      sleep 0.1
+      FFMPEG_PID=$(pgrep -n -f "ffmpeg.*rtsp://${IP}/${RTSP_PATH}")
+    else
+      ffmpeg -loglevel error -rtsp_transport udp -fflags nobuffer -flags low_delay \
+        -i "rtsp://${IP}/${RTSP_PATH}" \
+        "${ffmpeg_out[@]}" &
+      FFMPEG_PID=$!
     fi
+
+
+    (
+      local misses=0
+      while true; do
+        sleep 1
+        if ping -c 1 -W 1 "$IP" >/dev/null 2>&1; then
+          misses=0
+        else
+          misses=$((misses + 1))
+          if [ "$misses" -ge 2 ]; then
+            touch "$flag_file"
+            [ -n "$FFMPEG_PID" ] && kill -INT "$FFMPEG_PID" 2>/dev/null
+            [ -n "$PLAYER_PID" ] && kill -TERM "$PLAYER_PID" 2>/dev/null
+            break
+          fi
+        fi
+      done
+    ) &
+    watchdog_pid=$!
+
+    if [ "$DO_VIEW" -eq 1 ]; then
+      wait "$PLAYER_PID" 2>/dev/null
+    else
+      wait "$FFMPEG_PID" 2>/dev/null
+    fi
+    exit_code=$?
+
+    kill "$watchdog_pid" 2>/dev/null
+    wait "$watchdog_pid" 2>/dev/null
+    stop_stream
 
     runtime=$((SECONDS - start_ts))
 

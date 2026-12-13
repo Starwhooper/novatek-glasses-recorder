@@ -20,7 +20,6 @@
   },
   "output": {
     "save_dir": "./records",
-    "vlc_cache": 300,
     "v4l2_device": "/dev/video10",
     "video_nr": 10,
     "card_label": "Novatek Glasses"
@@ -29,7 +28,6 @@
     "wifi_connect": true,
     "save": true,
     "ffplay": true,
-    "vlc": false,
     "webcam": true
   }
 }

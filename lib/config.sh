@@ -27,7 +27,6 @@ load_config() {
     CAM_BAT_INTERVAL=$(jq -r '.camera.settings.battery_check_interval // 30' "$cfg")
 
     SAVE_DIR=$(jq -r '.output.save_dir // "./records"' "$cfg")
-    VLC_CACHE=$(jq -r '.output.vlc_cache // 300' "$cfg")
     V4L2_DEV=$(jq -r '.output.v4l2_device // "/dev/video10"' "$cfg")
     VIDEO_NR=$(jq -r '.output.video_nr // 10' "$cfg")
     CARD_LABEL=$(jq -r '.output.card_label // "Novatek Glasses"' "$cfg")
@@ -35,7 +34,6 @@ load_config() {
     STATE_WIFI=$(jq -r 'if .defaults.wifi_connect then "ON" else "OFF" end' "$cfg")
     STATE_SAVE=$(jq -r 'if .defaults.save then "ON" else "OFF" end' "$cfg")
     STATE_FFPLAY=$(jq -r 'if .defaults.ffplay then "ON" else "OFF" end' "$cfg")
-    STATE_VLC=$(jq -r 'if .defaults.vlc then "ON" else "OFF" end' "$cfg")
     STATE_WEBCAM=$(jq -r 'if .defaults.webcam then "ON" else "OFF" end' "$cfg")
   else
     eval "$(python3 -c '
@@ -62,14 +60,12 @@ print(f"CAM_WHITE_BALANCE={json.dumps(val(s.get(\"white_balance\")))}")
 print(f"CAM_WDR={json.dumps(val(s.get(\"wdr\")))}")
 print(f"CAM_BAT_INTERVAL={json.dumps(str(s.get(\"battery_check_interval\", 30)))}")
 print(f"SAVE_DIR={json.dumps(o.get(\"save_dir\", \"./records\"))}")
-print(f"VLC_CACHE={json.dumps(str(o.get(\"vlc_cache\", 300)))}")
 print(f"V4L2_DEV={json.dumps(o.get(\"v4l2_device\", \"/dev/video10\"))}")
 print(f"VIDEO_NR={json.dumps(str(o.get(\"video_nr\", 10)))}")
 print(f"CARD_LABEL={json.dumps(o.get(\"card_label\", \"Novatek Glasses\"))}")
 print(f"STATE_WIFI={\"ON\" if df.get(\"wifi_connect\", True) else \"OFF\"}")
 print(f"STATE_SAVE={\"ON\" if df.get(\"save\", True) else \"OFF\"}")
 print(f"STATE_FFPLAY={\"ON\" if df.get(\"ffplay\", True) else \"OFF\"}")
-print(f"STATE_VLC={\"ON\" if df.get(\"vlc\", False) else \"OFF\"}")
 print(f"STATE_WEBCAM={\"ON\" if df.get(\"webcam\", False) else \"OFF\"}")
 ' "$cfg")"
   fi

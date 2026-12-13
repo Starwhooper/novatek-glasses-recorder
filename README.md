@@ -3,7 +3,7 @@
 A modular Bash utility to connect to Novatek-based Wi-Fi camera glasses (e.g., Firmware `PFXC_V4.19` / LIVE555 RTSP server), configure camera parameters over HTTP, record streams, preview live video, and expose the feed as a virtual webcam.
 
 ## Features
-- **Interactive TUI (`whiptail` / `dialog`):** Select Wi-Fi adapter (with bus type, hardware name, current SSID & IP), recording, preview player (`ffplay` or `VLC`), and virtual webcam.
+- **Interactive TUI (`whiptail` / `dialog`):** Select Wi-Fi adapter (with bus type, hardware name, current SSID & IP), recording, `ffplay` live preview, and virtual webcam.
 - **Auto-Wait & Auto-Reconnect:** Waits for the camera Wi-Fi to appear, configures dedicated host routing (for multi-Wi-Fi setups), and automatically reconnects if the glasses power off or disconnect.
 - **Camera Control via HTTP:** Synchronizes system date/time and sets microphone, OSD date stamp, EV, and WDR on connection.
 - **Battery Monitor:** Periodically checks battery status (`cmd=3019`) with desktop notifications and audible alerts when low.
