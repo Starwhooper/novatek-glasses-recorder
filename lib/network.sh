@@ -184,6 +184,7 @@ query_battery_status() {
       trigger_battery_alert "critical" "Battery critical! Camera may power off soon."
       ;;
     4) label="Charging (USB connected)" ;;
+    5) label="Charging" ;;
     *) label="Unknown (${val})" ;;
   esac
 
