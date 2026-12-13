@@ -32,6 +32,7 @@ A modular Bash utility to connect to Novatek-based Wi-Fi camera glasses (e.g., F
 3. change glasses.sh to executable
    ```bash
    chmod +x glasses.sh
+   chown -R "$USER":"$USER" r
    ```
 5. Run the script:
    ```bash
