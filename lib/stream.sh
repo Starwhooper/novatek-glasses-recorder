@@ -73,7 +73,8 @@ run_stream_loop() {
         -i "rtsp://${IP}/${RTSP_PATH}" \
         "${ffmpeg_out[@]}" \
         -map 0:v:0 -c:v copy -f mpegts - 2>/dev/null | \
-      ffplay -loglevel error -fflags nobuffer -flags low_delay -framedrop -f mpegts - &
+      ffplay -window_title "Novatek Camera Glasses" \
+        -loglevel error -fflags nobuffer -flags low_delay -framedrop -f mpegts - &
 
       PLAYER_PID=$!
       # Find FFmpeg's PID because the pipeline runs in a subshell.
