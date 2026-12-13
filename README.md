@@ -20,23 +20,22 @@ A modular Bash utility to connect to Novatek-based Wi-Fi camera glasses (e.g., F
 ## Quick Start
 1. Clone the repository:
    ```bash
-   git clone https://github.com/starwhooper/novatek-glasses-recorder.git
-   cd novatek-glasses-recorder
+   sudo git clone https://github.com/starwhooper/novatek-glasses-recorder.git /opt/novatek-glasses-recorder
    ```
-2. Create your configuration file:
+2. Change permissions ans ownership
    ```bash
-   cp config.example.json config.json
-   nano config.json
+   sudo chown -R "$USER":"$USER" /opt/novatek-glasses-recorder
+   ```
+3. Create and edit your configuration file:
+   ```bash
+   cp /opt/novatek-glasses-recorder/config.example.json /opt/novatek-glasses-recorder/config.json
+   nano /opt/novatek-glasses-recorder/config.json
    ```
    Change in config.json the wifi.ssid and wifi.password to match the credentials of the camera's access point.
-3. change glasses.sh to executable
-   ```bash
-   chmod +x glasses.sh
-   chown -R "$USER":"$USER" r
-   ```
+
 5. Run the script:
    ```bash
-   ./glasses.sh
+   /opt/novatek-glasses-recorder/glasses.sh
    ```
 6. Update
    ```bash
