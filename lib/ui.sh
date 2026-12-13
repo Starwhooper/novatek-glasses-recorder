@@ -168,7 +168,7 @@ select_wifi_interface() {
 
     radio_items+=("$dev" "$short_desc" "$default_flag")
     default_flag="OFF"
-  done < <(nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device | awk -F: '$2=="wifi"{print $1":"$3":"$4}')
+  done < <(nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device | awk -F: '$2=="wifi"{print $1":"$3":"$4}' | LC_ALL=C sort -t: -k1,1)
 
   if [ ${#ifaces[@]} -eq 0 ]; then
     echo "Error: No Wi-Fi network interfaces found." >&2
