@@ -30,6 +30,6 @@
     "save": true,
     "ffplay": true,
     "vlc": false,
-    "webcam": false
+    "webcam": true
   }
 }
