@@ -96,14 +96,19 @@ send_novatek_cmd() {
   local cmd="$1"
   local par="$2"
   local label="$3"
+  local param_name="${4:-par}"
   local resp status
 
-  resp=$(curl -s --max-time 2 "http://${IP}/?custom=1&cmd=${cmd}&par=${par}")
+  resp=$(curl -s --max-time 2 --get \
+    --data-urlencode "custom=1" \
+    --data-urlencode "cmd=${cmd}" \
+    --data-urlencode "${param_name}=${par}" \
+    "http://${IP}/")
   status=$(echo "$resp" | sed -n 's:.*<Status>\(.*\)</Status>.*:\1:p')
   if [ "$status" = "0" ]; then
-    echo "  [OK] ${label} (cmd=${cmd}, par=${par})"
+    echo "  [OK] ${label} (cmd=${cmd}, ${param_name}=${par})"
   else
-    echo "  [--] ${label} (cmd=${cmd}, par=${par}, status=${status:-no response})"
+    echo "  [--] ${label} (cmd=${cmd}, ${param_name}=${par}, status=${status:-no response})"
   fi
 }
 
@@ -115,8 +120,8 @@ apply_camera_settings() {
     local cur_date cur_time
     cur_date=$(date +%Y-%m-%d)
     cur_time=$(date +%H:%M:%S)
-    send_novatek_cmd "3005" "$cur_date" "Sync Date (${cur_date})"
-    send_novatek_cmd "3006" "$cur_time" "Sync Time (${cur_time})"
+    send_novatek_cmd "3005" "$cur_date" "Sync Date (${cur_date})" "str"
+    send_novatek_cmd "3006" "$cur_time" "Sync Time (${cur_time})" "str"
   fi
 
   [ -n "$CAM_AUDIO_MIC" ]     && send_novatek_cmd "2007" "$CAM_AUDIO_MIC"     "Microphone Audio"
